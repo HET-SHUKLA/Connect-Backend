@@ -37,7 +37,7 @@ Status as of 2026-11-01, verified against the code. Source: project report §2.4
 
 | ID | Requirement | Status |
 |---|---|---|
-| FR-CHAT-01 | Real-time in-room text chat (relay over WebSocket) | Planned |
+| FR-CHAT-01 | Real-time in-room text chat (relay over Socket.IO) | Implemented (no persistence) |
 | FR-DEPLOY-01 | Containerised (Docker), orchestrated by Compose | Planned (no Dockerfile) |
 
 ## Non-functional

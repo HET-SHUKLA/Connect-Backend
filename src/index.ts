@@ -9,6 +9,7 @@ import { handleConnectTransport } from "./handlers/connectTransport.js";
 import { handleProduce } from "./handlers/createProducer.js";
 import { handleConsume } from "./handlers/createConsume.js";
 import { getPeerInRoom, removePeerFromRoom } from "./mediasoup/room.js";
+import { audit } from "./utils/audit.js";
 import { closeTransport } from "./mediasoup/transport.js";
 import { scheduleRoomExpiry } from "./rooms.js";
 import { send } from "./utils/helper.js";
@@ -18,9 +19,11 @@ import express from "express"
 import { createServer } from "node:http";
 import cors from "cors"
 
+const MAX_CHAT_LENGTH = 8192
+
 const clientEvents: ClientMessage["type"][] = [
     "join-room", "create-transport", "connect-transport",
-    "produce", "consume", "key-exchange", "media-state",
+    "produce", "consume", "key-exchange", "media-state", "chat-message",
 ]
 
 const MAX_WRAPPED_KEY_LENGTH = 1024
@@ -60,6 +63,18 @@ const handleMessage = async (ws: PeerSocket, message: ClientMessage) => {
                         micOn: ws.micOn,
                         camOn: ws.camOn,
                     })
+                }
+            })
+            break;
+        }
+        case "chat-message": {
+            // Ciphertext only: the room key never reaches the server
+            if (typeof message.ciphertext !== "string"
+                || message.ciphertext.length === 0
+                || message.ciphertext.length > MAX_CHAT_LENGTH) break
+            getPeerInRoom(ws.roomId!).forEach(peer => {
+                if (peer.peerId !== ws.peerId) {
+                    send(peer, { type: "chat-received", fromPeerId: ws.peerId, ciphertext: message.ciphertext })
                 }
             })
             break;
@@ -134,6 +149,7 @@ async function main() {
             }
 
             removePeerFromRoom(ws.roomId, ws);
+            audit("meeting", `${ws.name} left room ${ws.roomId}`);
             for (const transportId of [ws.sendTransportId, ws.recvTransportId]) {
                 if (!transportId) continue
                 closeTransport(transportId)

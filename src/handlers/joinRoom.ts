@@ -1,3 +1,4 @@
+import { audit } from "../utils/audit.js";
 import { addPeerToRoom, getPeerInRoom, getProducersInRoom } from "../mediasoup/room.js";
 import { getOrCreateRouter } from "../mediasoup/router.js";
 import { roomExists } from "../rooms.js";
@@ -49,6 +50,7 @@ export async function handleJoinRoom(
     // Register membership before replying so later requests pass the room check
     ws.roomId = roomId;
     addPeerToRoom(roomId, ws);
+    audit("meeting", `${ws.name} joined room ${roomId}`);
 
     const joinedRoom: JoinedRoomMessage = {
         type: "joined-room",

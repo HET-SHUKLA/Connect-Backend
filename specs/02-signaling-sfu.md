@@ -23,6 +23,10 @@ Repo: Connect-Backend · one Node.js process: Express (REST, `/api`) + Socket.IO
 | GET | `/api/turn-credentials` | `{ iceServers }` from `TURN_SERVERS` env (HMAC credential generator exists in `utils/turn.ts`, endpoint code for it is commented out) |
 | GET | `/api/mediasoup-client.js` | Serves the mediasoup-client bundle (used by `src/sample.html`) |
 
+| POST | `/api/audit/login` | `{ user }` → 204; records `<user> logged in` in the audit log (client-reported, informational only) |
+
+Audit events (`room created`, `<name> joined/left room`, logins) are printed and, when `LOKI_URL` is set, pushed to Grafana Loki with labels `app=connect`, `event=login|meeting|room` (`src/utils/audit.ts`).
+
 The former `/api/keys/:peerId` public-key registry was **removed**: public keys now travel inside `join-room` / `peer-joined` (see `03-e2ee.md`).
 
 Target: version prefix `/api/v1`, JWT middleware on room create/join, RFC 7807 errors.
@@ -50,6 +54,8 @@ Join sequence (all server work after the router is ready is synchronous, so no e
 | S→C | `consumer-created` | `consumerId, producerId, kind, rtpParameters` | Client matches it to the request by `producerId` |
 | C→S | `media-state` | `micOn, camOn` | Stored on the socket and broadcast as `peer-media-state` |
 | S→C | `peer-media-state` | `peerId, micOn, camOn` | |
+| C→S | `chat-message` | `ciphertext` | Text encrypted by the sender with the room key (AES-GCM, base64 IV+ciphertext); ≤ 8192 chars; relayed to the other peers as `chat-received` |
+| S→C | `chat-received` | `fromPeerId, ciphertext` | Opaque to the server |
 | C→S | `key-exchange` | `targetPeerId, encryptedRoomKey` | Relayed opaquely; ≤ 1024 chars; target must be in the same room |
 | S→C | `key-exchange-received` | `fromPeerId, encryptedRoomKey` | |
 | S→C | `peer-left` | `peerId` | On socket close |

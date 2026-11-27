@@ -11,7 +11,7 @@ Part of the Connect system:
 ## Status
 
 Working: room creation by code, Socket.IO signaling, mediasoup SFU with a per-core worker pool, Opus + VP8, client-side frame-level E2EE (push-based key distribution, fail-closed, security code), peer names and mic/cam state.
-Not built yet: JWT authentication on REST/Socket.IO, persisted rooms (PostgreSQL), room passwords, host controls / end-room, text chat, simulcast and extra codecs, Dockerfile and metrics, room-key rotation. Rooms are currently kept **in memory** and are lost on restart.
+Not built yet: JWT authentication on REST/Socket.IO, persisted rooms (PostgreSQL), room passwords, host controls / end-room, simulcast and extra codecs, Dockerfile and metrics, room-key rotation. Rooms are currently kept **in memory** and are lost on restart.
 
 ## The Problem
 
@@ -124,6 +124,7 @@ CORS_ORIGIN=http://localhost:3000
 | `TURN_HOST` | Hostname of your TURN server (e.g. `turn.yourdomain.com`) |
 | `TURN_SERVERS` | Optional. JSON array of ICE server configs passed to clients. Use `[]` locally |
 | `TURN_USERNAME` / `TURN_PASSWORD` | Optional static TURN credentials |
+| `LOKI_URL` | Optional. Loki base URL (e.g. `http://localhost:3100`); audit events (logins, meetings joined/left) are pushed there for Grafana |
 | `CORS_ORIGIN` | Optional. Applied to both REST and Socket.IO; defaults to `*` when unset. Set it to the frontend origin outside local development |
 
 `WS_PORT`, `ANNOUNCED_IP`, `TURN_SECRET` and `TURN_HOST` are required; the server exits on startup if they are missing or invalid.
@@ -183,6 +184,7 @@ All messages are Socket.IO events named after the message `type`; the payload is
 | `consume` | Start receiving a remote producer's stream |
 | `media-state` | Tell the room whether mic / camera are on |
 | `key-exchange` | Send an encrypted room key to a specific peer |
+| `chat-message` | Send an end-to-end encrypted chat message (ciphertext) to the room |
 
 **Server → Client**
 
@@ -199,3 +201,4 @@ All messages are Socket.IO events named after the message `type`; the payload is
 | `peer-media-state` | A peer toggled mic / camera |
 | `join-error` | Room not found / invalid key; the server then disconnects the socket |
 | `key-exchange-received` | Delivers an encrypted room key from another peer |
+| `chat-received` | Delivers an encrypted chat message |

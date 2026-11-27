@@ -4,12 +4,14 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { generateTurnCredentials } from "./utils/turn.js"
 import { config } from "./config.js"
+import { audit } from "./utils/audit.js"
 
 export const router = express.Router()
 
 // POST /api/rooms — create a new room
 router.post("/rooms", (req, res) => {
     const room = createRoom()
+    audit("room", `room ${room.roomId} created`)
     res.json({ roomId: room.roomId })
 })
 
@@ -21,6 +23,14 @@ router.get("/rooms/:roomId", (req, res) => {
         return
     }
     res.json({ roomId })
+})
+
+// POST /api/audit/login — the web app reports a completed login so it shows up in Grafana.
+// Informational only (client-reported, unauthenticated): never use it for security decisions.
+router.post("/audit/login", (req, res) => {
+    const user = typeof req.body?.user === "string" ? req.body.user.replace(/[^\w@.\- ]/g, "").slice(0, 64) : ""
+    if (user) audit("login", `${user} logged in`)
+    res.status(204).end()
 })
 
 router.get("/mediasoup-client.js", (req, res) => {

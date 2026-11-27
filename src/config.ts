@@ -20,6 +20,8 @@ const schema = z.object({
         error: "TURN_HOST is required and must be a string",
     }),
     CORS_ORIGIN: z.string().optional(),
+    // Loki push URL for audit events (e.g. http://localhost:3100). Unset = console only.
+    LOKI_URL: z.string().optional(),
 })
 
 const parsed = schema.safeParse(process.env)

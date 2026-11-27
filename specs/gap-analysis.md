@@ -9,7 +9,7 @@ Differences between the project report (target) and this repo's code, plus known
 | G1 | Signaling transport | Express + Socket.IO, events like `room:join` | Socket.IO (done); events still kebab-case (`join-room`) | Transport done (ADR-0003 Accepted); rename to colon style + add `room:leave`/`room:end`/chat as feature specs |
 | G2 | Room persistence | PostgreSQL rooms/participants, lifecycle states | In-memory maps | FR-ROOM-06/07 |
 | G3 | Room auth | JWT on create/join, host role, password, host controls, `room:end` | None | FR-AUTH-03, FR-ROOM-01..05; see `04-auth-integration.md` |
-| G4 | Chat | Real-time chat relay | Not present | FR-CHAT-01 |
+| G4 | Chat | Real-time chat relay | **Done**: `chat-message` / `chat-received`, opaque ciphertext relay, no persistence | FR-CHAT-01 |
 | G5 | Codecs / simulcast | VP8/VP9/H.264 + Opus; 3-layer VP8 simulcast | Opus + VP8 | FR-MEDIA-06 |
 | G6 | Error format | RFC 7807 | ad-hoc `{ error }` | Align with auth service decision |
 | G7 | API versioning | `/api/v1/` | `/api` | Add prefix (breaking for frontend) |
