@@ -66,7 +66,7 @@ Heartbeat: Socket.IO ping/pong (25 s interval, 20 s timeout). Disconnect cleanup
 
 - One `Worker` per CPU core (`os.cpus().length`); `getWorker()` round-robin; a dead worker currently `process.exit(1)` (README claims a crash doesn't take down all rooms — it does today).
 - One `Router` per room. Codecs: `audio/opus` 48k stereo, `video/VP8`. Target adds VP9, H.264 and VP8 simulcast (three spatial layers).
-- `WebRtcTransport`: UDP 0.0.0.0, `announcedAddress = ANNOUNCED_IP`, port range 40000–49151 (hard-coded; report default 40000–49999), TCP enabled, UDP preferred.
+- `WebRtcTransport`: listens on **every local IPv4 interface**, UDP and TCP (TCP is a fallback for networks that drop UDP; UDP preferred), port range 40000–49151 (hard-coded; report default 40000–49999). `ANNOUNCED_IP` is additionally announced (on `0.0.0.0`) only when it is not a local interface address (public IP, NAT, Docker). A stale `ANNOUNCED_IP` therefore no longer breaks LAN media. Server logs `[media] <dir> transport … DTLS connected via udp <client ip>` per transport.
 - Producer/Consumer: each peer has one send and one recv transport; consumers are created per remote producer.
 - The SFU forwards RTP whose payload is already frame-encrypted by clients (see `03-e2ee.md`).
 

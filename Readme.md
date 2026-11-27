@@ -119,7 +119,7 @@ CORS_ORIGIN=http://localhost:3000
 | Variable | Description |
 |---|---|
 | `WS_PORT` | Port the HTTP + WebSocket server listens on |
-| `ANNOUNCED_IP` | Address browsers send media to. `127.0.0.1` for same-machine dev; the machine's **LAN IP** when testing from a phone |
+| `ANNOUNCED_IP` | Public/NAT address to announce in addition to the machine's own interface addresses (all local IPv4 addresses are always offered over UDP and TCP). `127.0.0.1` is fine for LAN development |
 | `TURN_SECRET` | Shared secret for HMAC-SHA1 TURN credential generation |
 | `TURN_HOST` | Hostname of your TURN server (e.g. `turn.yourdomain.com`) |
 | `TURN_SERVERS` | Optional. JSON array of ICE server configs passed to clients. Use `[]` locally |
@@ -136,7 +136,9 @@ npm run dev
 
 The server is now running at `http://localhost:8080`. Other scripts: `npm run build` (compile to `dist/`) and `npm start` (run the build).
 
-mediasoup uses UDP ports 40000-49151 for media; open them (and set `ANNOUNCED_IP` to a reachable address) when testing from other devices. There is no automated test suite yet.
+mediasoup uses ports 40000-49151 (UDP, with TCP as fallback) for media; they must be reachable from other devices.
+
+**Troubleshooting: participants are visible but video/audio is black or silent.** Signaling (TCP) works but media (UDP/TCP 40000-49151) does not reach the server. Check: both devices are on the same WiFi and the router has no "client/AP isolation" or guest-network mode; the phone is not on mobile data or a VPN; a firewall allows `node`. The server log prints `[media] … DTLS connected via udp <client-ip>` when a browser connects; if you only see `DTLS connecting`, packets are not arriving. The web app also shows a "Media connection failed" toast. There is no automated test suite yet.
 
 ### Create a room and connect
 
