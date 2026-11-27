@@ -1,0 +1,30 @@
+meta {
+  name: 01 Create Room
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/rooms
+  body: none
+  auth: none
+}
+
+script:post-response {
+  if (res.status === 200) {
+    bru.setVar("roomId", res.body.roomId);
+  }
+}
+
+tests {
+  test("room created", function () {
+    expect(res.status).to.equal(200);
+  });
+  test("code is 6 unambiguous characters", function () {
+    expect(res.body.roomId).to.match(/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/);
+  });
+}
+
+docs {
+  Creates an in-memory room and returns its 6-character code (crypto-secure random, no look-alike characters such as 0/O or 1/I). The code is saved to `{{roomId}}`. The mediasoup Router for the room is created lazily when the first participant joins.
+}

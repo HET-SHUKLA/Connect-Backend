@@ -1,0 +1,18 @@
+meta {
+  name: 03 Get Room (unknown)
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/rooms/ZZZZZZ
+  body: none
+  auth: none
+}
+
+tests {
+  test("unknown room returns 404", function () {
+    expect(res.status).to.equal(404);
+    expect(res.body.error).to.equal("Room not found");
+  });
+}

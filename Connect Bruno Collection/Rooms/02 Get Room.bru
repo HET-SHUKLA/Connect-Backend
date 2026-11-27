@@ -1,0 +1,22 @@
+meta {
+  name: 02 Get Room
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/rooms/{{roomId}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("room exists", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.roomId).to.equal(bru.getVar("roomId"));
+  });
+}
+
+docs {
+  Used by the web app to validate a code before navigating to the room. Run `01 Create Room` first.
+}

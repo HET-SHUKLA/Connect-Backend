@@ -1,0 +1,23 @@
+meta {
+  name: Socket.IO handshake
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/socket.io/?EIO=4&transport=polling
+  body: none
+  auth: none
+}
+
+tests {
+  test("Socket.IO server answers the Engine.IO handshake", function () {
+    expect(res.status).to.equal(200);
+    expect(String(res.body)).to.include("sid");
+    expect(String(res.body)).to.include("websocket");
+  });
+}
+
+docs {
+  The first HTTP request every Socket.IO client makes. The reply (`0{"sid":...,"upgrades":["websocket"],...}`) proves the realtime server is running and that clients can upgrade to WebSocket. The actual call signaling (`join-room`, key exchange, transports) is exercised by the web app.
+}

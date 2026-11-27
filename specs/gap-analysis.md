@@ -34,6 +34,7 @@ Differences between the project report (target) and this repo's code, plus known
 | D8 | `src/lib/*.ts` | **Fixed**: dead client-style crypto helpers deleted |
 | D9 | README | Previously claimed a worker crash doesn't affect other rooms (fixed in docs; see G11) |
 | D10 | `src/handlers/joinRoom.ts` | `join-room` is unauthenticated (E6 in `03-e2ee.md`); anyone with a room code can join |
+| D11 | `src/api.ts` | `GET /api/mediasoup-client.js` returns 500: it serves `node_modules/mediasoup-client/...`, which this repo does not depend on (only the stale `src/sample.html` used it, which also predates `join-room {name, publicKey}`). Remove both or fix |
 
 ## C. Suggested roadmap (each becomes a feature spec)
 

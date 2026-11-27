@@ -1,0 +1,28 @@
+docs {
+  # Connect - Backend (signaling + mediasoup SFU)
+
+  One Node.js process: Express REST (`/api`) + Socket.IO (`/socket.io`) + mediasoup workers. Default port 8080.
+
+  ## Run it
+  Start the backend (`npm run dev`), pick the **Local** environment. **Via Frontend** goes through the Vite dev proxy (https, self-signed: disable SSL verification in Bruno).
+
+  ## Demo order
+  1. `Rooms / 01 Create Room` - returns a 6-character room code, saved to `{{roomId}}`.
+  2. `Rooms / 02 Get Room` - the code exists. `03 Get Room (unknown)` - 404.
+  3. `ICE Servers / Turn Credentials` - the ICE (STUN/TURN) servers handed to browsers.
+  4. `Signaling / Socket.IO handshake` - the realtime server is up.
+  5. Open the web app with the room code to show the real-time part (below).
+
+  ## What REST does NOT do
+  Media and key exchange are **not** REST. After creating a room everything happens over Socket.IO. Bruno cannot drive it meaningfully, because the join message carries an ECDH public key and the room key exchange needs a browser. Show it with two browser windows.
+
+  ## Socket.IO events (each message is an event named after its `type`)
+  Client to server: `join-room {roomId, name, publicKey}`, `create-transport`, `connect-transport`, `produce`, `consume`, `media-state`, `key-exchange {targetPeerId, encryptedRoomKey}`.
+  Server to client: `joined-room {peerId, peers[]}`, `peer-joined`, `router-rtp-capabilities`, `transport-created`, `produce-created`, `new-producer`, `consumer-created`, `peer-media-state`, `key-exchange-received`, `peer-left`, `join-error`.
+
+  The server relays `key-exchange` payloads **opaquely**: it never sees the room key.
+
+  ## Notes
+  - Rooms live in memory (lost on restart); an empty room expires after 1 hour.
+  - No authentication on this API yet (anyone with a room code can join).
+}

@@ -155,6 +155,8 @@ curl http://localhost:8080/api/turn-credentials
 
 ### REST API
 
+A **Bruno collection** with tests is in [`Connect Bruno Collection/`](<./Connect Bruno Collection>) (select the `Local` environment; headless: `npx @usebruno/cli run --env Local -r`). Real-time signaling is Socket.IO and is exercised by the web app; the collection covers REST and the Socket.IO handshake.
+
 | Method | Path | Description |
 |---|---|---|
 | `POST` | `/api/rooms` | Create a room, returns `{ roomId }` |

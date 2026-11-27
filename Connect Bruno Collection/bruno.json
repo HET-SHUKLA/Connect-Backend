@@ -1,0 +1,9 @@
+{
+  "version": "1",
+  "name": "Connect - Backend",
+  "type": "collection",
+  "ignore": [
+    "node_modules",
+    ".git"
+  ]
+}
