@@ -15,7 +15,7 @@ Authentication-Service issues HS256 JWTs (`sub`, `iat`, `exp`; short TTL). The r
 
 ## Decision
 
-_Pending._ Recommendation: option 1 for now (matches report), with the token verified once at REST call / WebSocket join, and revisit option 3 when `tokenVersion` revocation is implemented in the auth service.
+_Pending._ Recommendation: option 1 for now (matches report), with the token verified once at REST call / Socket.IO join, and revisit option 3 when `tokenVersion` revocation is implemented in the auth service.
 
 ## Consequences
 

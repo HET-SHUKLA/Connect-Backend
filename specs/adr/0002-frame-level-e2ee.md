@@ -15,8 +15,8 @@ An SFU terminates DTLS-SRTP, so transport encryption alone lets the server read 
 
 ## Decision
 
-Clients encrypt frames with AES-GCM using a room key distributed through ECDH-wrapped messages relayed by this backend. The backend only routes `key-requested` / `key-exchange` messages and hosts a public-key registry; it never holds a room key.
+Clients encrypt frames with AES-GCM using a room key distributed through ECDH-wrapped messages relayed by this backend. The backend only routes `key-exchange` messages and the public keys carried in `join-room` / `peer-joined`; it never holds a room key.
 
 ## Consequences
 
-Backend must never log, persist or modify relayed key material. Known weaknesses (unauthenticated public keys, no rotation, fail-open worker) are tracked in `03-e2ee.md` (E1–E8). A future ADR should supersede this one when moving to SFrame/MLS.
+Backend must never log, persist or modify relayed key material. Known weaknesses (server-relayed public keys mitigated only by the manual security code, no rotation) are tracked in `03-e2ee.md` (E1–E8); the former fail-open worker is fixed. A future ADR should supersede this one when moving to SFrame/MLS.

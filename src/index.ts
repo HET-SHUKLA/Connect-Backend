@@ -9,7 +9,8 @@ import { handleConnectTransport } from "./handlers/connectTransport.js";
 import { handleProduce } from "./handlers/createProducer.js";
 import { handleConsume } from "./handlers/createConsume.js";
 import { getPeerInRoom, removePeerFromRoom } from "./mediasoup/room.js";
-import { getTransport, removeTransport } from "./mediasoup/transport.js";
+import { closeTransport } from "./mediasoup/transport.js";
+import { scheduleRoomExpiry } from "./rooms.js";
 import { send } from "./utils/helper.js";
 import { deleteRouter } from "./mediasoup/router.js";
 import { router } from "./api.js";
@@ -19,8 +20,10 @@ import cors from "cors"
 
 const clientEvents: ClientMessage["type"][] = [
     "join-room", "create-transport", "connect-transport",
-    "produce", "consume", "request-key", "key-exchange",
+    "produce", "consume", "key-exchange", "media-state",
 ]
+
+const MAX_WRAPPED_KEY_LENGTH = 1024
 
 const handleMessage = async (ws: PeerSocket, message: ClientMessage) => {
     // Only join-room is allowed before the peer is a room member, and every
@@ -38,7 +41,7 @@ const handleMessage = async (ws: PeerSocket, message: ClientMessage) => {
             await handleCreateTransport(ws, message);
             break;
         case "connect-transport":
-            await handleConnectTransport(message);
+            await handleConnectTransport(ws, message);
             break;
         case "produce":
             await handleProduce(ws, message);
@@ -46,18 +49,26 @@ const handleMessage = async (ws: PeerSocket, message: ClientMessage) => {
         case "consume":
             await handleConsume(ws, message);
             break;
-        case "request-key":
-            if (!ws.roomId) break
-            getPeerInRoom(ws.roomId).forEach(peer => {
+        case "media-state": {
+            ws.micOn = message.micOn === true
+            ws.camOn = message.camOn === true
+            getPeerInRoom(ws.roomId!).forEach(peer => {
                 if (peer.peerId !== ws.peerId) {
-                    send(peer, { type: "key-requested", peerId: ws.peerId })
+                    send(peer, {
+                        type: "peer-media-state",
+                        peerId: ws.peerId,
+                        micOn: ws.micOn,
+                        camOn: ws.camOn,
+                    })
                 }
-            });
-        break
-
-        case "key-exchange":
-            if (!ws.roomId) break
-            const target = getPeerInRoom(ws.roomId)
+            })
+            break;
+        }
+        case "key-exchange": {
+            // Relayed opaquely: the server never sees the room key in clear
+            if (typeof message.encryptedRoomKey !== "string"
+                || message.encryptedRoomKey.length > MAX_WRAPPED_KEY_LENGTH) break
+            const target = getPeerInRoom(ws.roomId!)
                 .find(p => p.peerId === message.targetPeerId)
             if (target) {
                 send(target, {
@@ -67,9 +78,11 @@ const handleMessage = async (ws: PeerSocket, message: ClientMessage) => {
                 })
             }
             break;
-        default:
+        }
+        default: {
             const _exhaustive: never = message;
             console.warn("Unhandled message type");
+        }
     }
 }
 
@@ -96,13 +109,18 @@ async function main() {
 
         const ws = socket as PeerSocket
         ws.peerId = randomUUID();
+        ws.name = "Guest";
+        ws.publicKey = "";
+        ws.micOn = true;
+        ws.camOn = true;
         ws.producerIds = [];
 
         // Each client message is a Socket.IO event named after its `type`
         for (const type of clientEvents) {
             ws.on(type, async (payload: unknown) => {
+                if (typeof payload !== "object" || payload === null) return
                 try {
-                    const message = { ...(payload as object), type } as ClientMessage
+                    const message = { ...payload, type } as ClientMessage
                     await handleMessage(ws, message)
                 } catch (err) {
                     console.error(`Error handling "${type}":`, err)
@@ -116,13 +134,9 @@ async function main() {
             }
 
             removePeerFromRoom(ws.roomId, ws);
-            if (ws.sendTransportId) {
-                getTransport(ws.sendTransportId).close()
-                removeTransport(ws.sendTransportId)
-            }
-            if (ws.recvTransportId) {
-                getTransport(ws.recvTransportId).close()
-                removeTransport(ws.recvTransportId)
+            for (const transportId of [ws.sendTransportId, ws.recvTransportId]) {
+                if (!transportId) continue
+                closeTransport(transportId)
             }
 
             const peers = getPeerInRoom(ws.roomId);
@@ -134,9 +148,9 @@ async function main() {
                 send(peer, peerLeftMessage);
             });
 
-            const remainingPeers = getPeerInRoom(ws.roomId)
-            if (remainingPeers.length === 0) {
+            if (peers.length === 0) {
                 deleteRouter(ws.roomId)
+                scheduleRoomExpiry(ws.roomId)
             }
         })
     })

@@ -9,14 +9,43 @@ import type {
 
 import type { Socket } from "socket.io";
 
+export type PeerInfo = {
+    peerId: string;
+    name: string;
+    publicKey: string;
+    micOn: boolean;
+    camOn: boolean;
+}
+
 export type JoinRoomMessage = {
     type: "join-room";
     roomId: string;
+    name: string;
+    publicKey: string;
 };
 
 export type JoinedRoomMessage = {
     type: "joined-room"
     peerId: string
+    peers: PeerInfo[]
+}
+
+export type PeerJoined = {
+    type: "peer-joined"
+    peer: PeerInfo
+}
+
+export type MediaStateMessage = {
+    type: "media-state"
+    micOn: boolean
+    camOn: boolean
+}
+
+export type PeerMediaState = {
+    type: "peer-media-state"
+    peerId: string
+    micOn: boolean
+    camOn: boolean
 }
 
 export type CreateTransportMessage = {
@@ -84,10 +113,6 @@ export type RouterRtpCapabilitiesMessage = {
     rtpCapabilities: RtpCapabilities;
 }
 
-export type RequestKeyMessage = {
-    type: "request-key"
-}
-
 export type KeyExchangeMessage = {
     type: "key-exchange";
     targetPeerId: string;
@@ -97,11 +122,6 @@ export type KeyExchangeMessage = {
 export type JoinErrorMessage = {
     type: "join-error";
     reason: string
-}
-
-export type KeyRequestedMessage = {
-    type: "key-requested";
-    peerId: string
 }
 
 export type KeyExchangeReceived = {
@@ -118,7 +138,7 @@ export type ClientMessage =
     | Produce
     | Consume
     | KeyExchangeMessage
-    | RequestKeyMessage;
+    | MediaStateMessage;
 
 // Messages that flow SERVER → CLIENT  
 export type ServerMessage =
@@ -127,15 +147,20 @@ export type ServerMessage =
     | NewProducer
     | ConsumerCreated
     | JoinedRoomMessage
+    | PeerJoined
     | PeerLeft
+    | PeerMediaState
     | RouterRtpCapabilitiesMessage
     | KeyExchangeReceived
-    | KeyRequestedMessage
     | JoinErrorMessage;
 
 // Every message is emitted as a Socket.IO event whose name is `message.type`
 export interface PeerSocket extends Socket {
     peerId: string;
+    name: string;
+    publicKey: string;
+    micOn: boolean;
+    camOn: boolean;
     roomId?: string;
     sendTransportId?: string;
     recvTransportId?: string;

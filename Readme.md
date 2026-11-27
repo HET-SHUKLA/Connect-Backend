@@ -10,8 +10,8 @@ Part of the Connect system:
 
 ## Status
 
-Working: room creation by code, WebSocket signaling, mediasoup SFU with a per-core worker pool, Opus + VP8, client-side E2EE key relay.
-Not built yet: JWT authentication on REST/WebSocket, persisted rooms (PostgreSQL), room passwords, host controls / end-room, text chat, simulcast and extra codecs, Dockerfile and metrics. Rooms are currently kept **in memory** and are lost on restart.
+Working: room creation by code, Socket.IO signaling, mediasoup SFU with a per-core worker pool, Opus + VP8, client-side frame-level E2EE (push-based key distribution, fail-closed, security code), peer names and mic/cam state.
+Not built yet: JWT authentication on REST/Socket.IO, persisted rooms (PostgreSQL), room passwords, host controls / end-room, text chat, simulcast and extra codecs, Dockerfile and metrics, room-key rotation. Rooms are currently kept **in memory** and are lost on restart.
 
 ## The Problem
 
@@ -21,7 +21,7 @@ A peer-to-peer mesh collapses past two participants - every new peer multiplies 
 
 - **mediasoup SFU with round-robin worker pool** - one mediasoup `Worker` process is spawned per CPU core. Rooms are assigned routers via round-robin across the worker pool, so media processing is parallelized across cores. (A worker death currently shuts the whole server down; isolating it per room is planned.)
 
-- **Per-room E2EE key exchange over the signaling channel** - when a peer joins, it broadcasts a `request-key` to the room. Existing peers respond with `key-exchange`, carrying an `encryptedRoomKey` encrypted to the joiner's public key. The server relays this payload opaquely - it never holds the plaintext key, so the frames it forwards are undecipherable to the server. Known limitation: public keys are fetched from this server (`/api/keys/:peerId`) without authentication, so a malicious server could substitute keys; see [specs/03-e2ee.md](./specs/03-e2ee.md).
+- **Per-room E2EE key exchange over the signaling channel** - each client sends its ECDH public key inside `join-room`; the server returns the existing peers (with their keys) in `joined-room` and announces the newcomer with `peer-joined`. The first peer generates the room key; every peer that holds it wraps the key for each newcomer and sends `key-exchange`. The server relays that payload opaquely - it never holds the plaintext key, so the frames it forwards are undecipherable to the server. Clients show a short **security code** (hash of the room key) to compare out of band. Known limitations: the server relays the public keys, so a malicious server could substitute them (compare the security code), and the key is not rotated when peers leave; see [specs/03-e2ee.md](./specs/03-e2ee.md).
 
 - **HMAC-SHA1 TURN credentials (helper ready, not yet wired)** - `utils/turn.ts` generates 1-hour credentials signed with the shared `TURN_SECRET` (coturn `use-auth-secret` style). Today `/api/turn-credentials` and transport creation return the static `TURN_SERVERS` list from the environment; switching them to the HMAC credentials is on the roadmap.
 
@@ -29,7 +29,7 @@ A peer-to-peer mesh collapses past two participants - every new peer multiplies 
 
 ## Architecture
 
-The signaling server and SFU are colocated in a single Node.js process. The Socket.IO server handles all signaling (join, transport negotiation, key exchange), Express handles REST (room creation, public key registry, ICE server endpoint). mediasoup workers run as separate C++ child processes managed by the Node.js parent - media never passes through the JS event loop.
+The signaling server and SFU are colocated in a single Node.js process. The Socket.IO server handles all signaling (join, transport negotiation, key exchange, media state), Express handles REST (room creation, ICE server endpoint). mediasoup workers run as separate C++ child processes managed by the Node.js parent - media never passes through the JS event loop.
 
 ```
 Client A                        Server                        Client B
@@ -37,16 +37,17 @@ Client A                        Server                        Client B
    │── POST /api/rooms ───────────▶│                               │
    │◀─ { roomId } ─────────────────│                               │
    │                               │                               │
-   │── WS: join-room ─────────────▶│◀──── WS: join-room ──────────│
-   │── WS: create-transport ──────▶│◀──── WS: create-transport ───│
-   │── WS: produce ───────────────▶│                               │
-   │                               │──── WS: new-producer ────────▶│
-   │                               │◀─── WS: consume ─────────────│
+   │── join-room {name,publicKey} ▶│                               │
+   │◀─ joined-room {peers: []} ────│   (empty ⇒ A creates the key) │
+   │── create-transport / produce ▶│                               │
+   │                               │◀─ join-room {name,publicKey} ─│
+   │◀─ peer-joined {B} ────────────│─ joined-room {peers:[A]} ────▶│
    │                               │                               │
    │  ── E2EE Key Exchange ──────────────────────────────────────  │
-   │── WS: request-key ───────────▶│──── WS: key-requested ───────▶│
-   │◀── WS: key-exchange-received ─│◀─── WS: key-exchange ────────│
+   │── key-exchange {to: B} ──────▶│── key-exchange-received ─────▶│
    │                               │                               │
+   │                               │──── new-producer ────────────▶│
+   │                               │◀─── consume ─────────────────│
    │◀════════ RTP (encrypted) ═════╪════════ RTP (encrypted) ═════│
    │           (SFU forwards,      │         server cannot read)   │
 ```
@@ -76,15 +77,14 @@ mediasoup Worker Pool
 
 ```
 src/
-  index.ts            # HTTP + WebSocket bootstrap, message router, disconnect cleanup
+  index.ts            # HTTP + Socket.IO bootstrap, message router, disconnect cleanup
   api.ts              # REST routes
-  rooms.ts            # In-memory room registry
+  rooms.ts            # In-memory room registry (codes, 1 h expiry when empty)
   config.ts           # Zod-validated environment
   types.ts            # Signaling message types (mirrored in Connect-Frontend)
   handlers/           # join-room, create-transport, connect-transport, produce, consume
   mediasoup/          # worker pool, router per room, transports, per-room peer/producer state
   utils/              # TURN credential helper, send helper, constants
-  lib/                # E2EE crypto helpers
 ```
 
 Contributors and AI agents: see [AGENTS.md](./AGENTS.md). This repo is self-contained: specs, ADRs and agent prompts live in [specs/](./specs/README.md) and `.github/`.
@@ -119,7 +119,7 @@ CORS_ORIGIN=http://localhost:3000
 | Variable | Description |
 |---|---|
 | `WS_PORT` | Port the HTTP + WebSocket server listens on |
-| `ANNOUNCED_IP` | Public IP announced in ICE candidates - use `127.0.0.1` for local dev |
+| `ANNOUNCED_IP` | Address browsers send media to. `127.0.0.1` for same-machine dev; the machine's **LAN IP** when testing from a phone |
 | `TURN_SECRET` | Shared secret for HMAC-SHA1 TURN credential generation |
 | `TURN_HOST` | Hostname of your TURN server (e.g. `turn.yourdomain.com`) |
 | `TURN_SERVERS` | Optional. JSON array of ICE server configs passed to clients. Use `[]` locally |
@@ -160,38 +160,38 @@ curl http://localhost:8080/api/turn-credentials
 | `POST` | `/api/rooms` | Create a room, returns `{ roomId }` |
 | `GET` | `/api/rooms/:roomId` | Check a room exists (404 otherwise) |
 | `GET` | `/api/turn-credentials` | ICE server list for clients |
-| `POST` / `GET` | `/api/keys/:peerId` | Register / fetch a peer's ECDH public key (in memory) |
 | `GET` | `/api/mediasoup-client.js` | Serves the mediasoup-client bundle (used by `src/sample.html`) |
 
-Then connect a Socket.IO client to `http://localhost:8080` and emit `join-room` with `{ "type": "join-room", "roomId": "AB3K7X" }`. Event name = message `type`. An unknown room yields a `join-error` event and a disconnect.
+Then connect a Socket.IO client to `http://localhost:8080` and emit `join-room` with `{ "type": "join-room", "roomId": "AB3K7X", "name": "Alice", "publicKey": "<base64 ECDH P-256 public key>" }`. Event name = message `type`. An unknown room or an invalid key yields a `join-error` event and a disconnect. Normally you use [Connect-Frontend](https://github.com/HET-SHUKLA/Connect-Frontend), which does all of this (and needs HTTPS off localhost for camera and WebCrypto).
 
 ## Signaling Message Reference
 
-All messages are Socket.IO events named after the message `type`; the payload is the JSON message. The client→server and server→client contracts are fully typed as discriminated unions in `src/types.ts`.
+All messages are Socket.IO events named after the message `type`; the payload is the JSON message. The client→server and server→client contracts are fully typed as discriminated unions in `src/types.ts`; the field-level reference is in [specs/02-signaling-sfu.md](./specs/02-signaling-sfu.md).
 
 **Client → Server**
 
 | Message type | Purpose |
 |---|---|
-| `join-room` | Join an existing room by `roomId` |
+| `join-room` | Join an existing room: `roomId`, display `name`, ECDH `publicKey` |
 | `create-transport` | Request a send or receive WebRTC transport |
 | `connect-transport` | Complete DTLS handshake with transport DTLS params |
 | `produce` | Start sending audio or video |
 | `consume` | Start receiving a remote producer's stream |
-| `request-key` | Request the room encryption key from existing peers |
+| `media-state` | Tell the room whether mic / camera are on |
 | `key-exchange` | Send an encrypted room key to a specific peer |
 
 **Server → Client**
 
 | Message type | Purpose |
 |---|---|
-| `joined-room` | Confirms join, returns assigned `peerId` |
+| `joined-room` | Confirms join: assigned `peerId` and the `peers` already in the room |
+| `peer-joined` | A new peer arrived (name, public key, media state) |
 | `router-rtp-capabilities` | Sends router codecs for client-side device loading |
 | `transport-created` | ICE/DTLS params for the new transport |
 | `produce-created` | Confirms producer creation with `producerId` |
 | `new-producer` | Notifies peers of a new stream to consume |
 | `consumer-created` | RTP params for the new consumer |
 | `peer-left` | Notifies peers of a disconnection |
-| `join-error` | Room not found; the server then disconnects the socket |
-| `key-requested` | Relays a key request to existing peers |
-| `key-exchange-received` | Delivers an encrypted room key to the target peer |
+| `peer-media-state` | A peer toggled mic / camera |
+| `join-error` | Room not found / invalid key; the server then disconnects the socket |
+| `key-exchange-received` | Delivers an encrypted room key from another peer |

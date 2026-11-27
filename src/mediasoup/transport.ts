@@ -17,3 +17,9 @@ export function getTransport(transportId: string): WebRtcTransport {
 export function removeTransport(transportId: string): void {
     transports.delete(transportId);
 }
+
+// Close and forget a transport; a no-op if it is already gone
+export function closeTransport(transportId: string): void {
+    transports.get(transportId)?.close();
+    transports.delete(transportId);
+}

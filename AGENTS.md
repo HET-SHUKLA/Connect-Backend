@@ -43,9 +43,9 @@ No test suite exists yet. Don't claim tests passed; state exactly what you ran.
 
 | Path | Role |
 |---|---|
-| `index.ts` | HTTP+WS bootstrap, message router (`handleMessage`, exhaustive `switch`), disconnect cleanup |
-| `api.ts` | REST: `POST /api/rooms`, `GET /api/rooms/:id`, `GET /api/turn-credentials`, `/api/keys/:peerId`, `/api/mediasoup-client.js` |
-| `rooms.ts` | In-memory room registry (6-char codes) |
+| `index.ts` | HTTP + Socket.IO bootstrap, message router (`handleMessage`, exhaustive `switch`), disconnect cleanup |
+| `api.ts` | REST: `POST /api/rooms`, `GET /api/rooms/:id`, `GET /api/turn-credentials`, `/api/mediasoup-client.js` |
+| `rooms.ts` | In-memory room registry (6-char codes, 1 h expiry when empty) |
 | `handlers/` | `joinRoom`, `createTransport`, `connectTransport`, `createProducer`, `createConsume` |
 | `mediasoup/` | `worker.ts` (pool, round-robin), `router.ts` (router per room, codecs), `transport.ts`, `room.ts` |
 | `utils/` | `constants.ts`, `helper.ts` (`send`), `turn.ts` (HMAC-SHA1 TURN credentials) |
@@ -75,4 +75,4 @@ Environment (`.env`, gitignored): `WS_PORT`, `ANNOUNCED_IP`, `TURN_SECRET`, `TUR
 
 ## Known gaps (don't assume these exist)
 
-No auth/JWT on REST or WS; rooms in memory (no PostgreSQL, password, host, end-room); no chat; Opus + VP8 only, no simulcast; CORS `*`; `/keys` unauthenticated; no Dockerfile/Prometheus. See [gap-analysis.md](./specs/gap-analysis.md).
+No auth/JWT on REST or Socket.IO (anyone with a room code can join); rooms in memory (no PostgreSQL, password, host, end-room); no chat; Opus + VP8 only, no simulcast; CORS `*` unless `CORS_ORIGIN` is set; no room-key rotation on leave; no Dockerfile/Prometheus. See [gap-analysis.md](./specs/gap-analysis.md).

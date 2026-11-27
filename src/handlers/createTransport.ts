@@ -21,6 +21,15 @@ export async function handleCreateTransport(
     ws: PeerSocket,
     message: CreateTransportMessage
 ) {
+    const direction = message.direction;
+    if (direction !== "send" && direction !== "receive") {
+        throw new Error("Invalid transport direction");
+    }
+    // One transport per direction and peer
+    if ((direction === "send" ? ws.sendTransportId : ws.recvTransportId)) {
+        throw new Error(`Peer already has a ${direction} transport`);
+    }
+
     const router = await getOrCreateRouter(message.roomId);
     const transport = await router.createWebRtcTransport({
         listenInfos,
@@ -28,7 +37,12 @@ export async function handleCreateTransport(
         enableTcp: true,
         preferUdp: true,
     });
-    const direction = message.direction;
+
+    // The peer may have left while the transport was being created
+    if (ws.disconnected) {
+        transport.close();
+        return;
+    }
 
     if (direction === "send") {
         ws.sendTransportId = transport.id;

@@ -25,7 +25,7 @@ Status as of 2026-11-01, verified against the code. Source: project report §2.4
 | FR-MEDIA-05 | ≥10 simultaneous participants per room | Planned | Design target, never measured |
 | FR-MEDIA-06 | VP8/VP9/H.264 + Opus; VP8 simulcast (360/540/720p) | Partial | Opus + VP8 only |
 | FR-E2EE-01 | SFU **must not** be able to read media | Implemented (client-side) | Frames encrypted by the frontend; server forwards ciphertext |
-| FR-E2EE-02 | Room key **must** be distributed without the server seeing it | Partial | Relay of ECDH-wrapped key; public keys served by this backend unauthenticated |
+| FR-E2EE-02 | Room key **must** be distributed without the server seeing it | Partial | ECDH-wrapped key relayed opaquely; public keys relayed by this backend unauthenticated (mitigated by the client's security code) |
 
 ### Auth consumption
 
